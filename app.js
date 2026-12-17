@@ -19,6 +19,7 @@
   const btnBackShelf = document.getElementById("btn-back-shelf");
   const brandTitle = document.getElementById("brand-title");
   const toggleCn = document.getElementById("toggle-cn");
+  const btnFullscreen = document.getElementById("btn-fullscreen");
 
   const readerBookTitle = document.getElementById("reader-book-title");
   const readerBookTitleCn = document.getElementById("reader-book-title-cn");
@@ -53,6 +54,41 @@
   const popupEn = document.getElementById("popup-en");
   const popupCn = document.getElementById("popup-cn");
   const toastEl = document.getElementById("toast");
+
+  // --- Fullscreen Helpers ---
+  function isInFullscreen() {
+    return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  function updateFullscreenButton() {
+    if (!btnFullscreen) return;
+    if (isInFullscreen()) {
+      btnFullscreen.textContent = "✕ Exit";
+      btnFullscreen.classList.add("active");
+    } else {
+      btnFullscreen.textContent = "⛶ Full";
+      btnFullscreen.classList.remove("active");
+    }
+  }
+
+  function toggleFullscreen() {
+    const docEl = document.documentElement;
+    if (!isInFullscreen()) {
+      const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+      if (req) {
+        Promise.resolve(req.call(docEl)).catch(() => {
+          showToast("Tap Share → Add to Home Screen for full screen on iOS!");
+        });
+      } else {
+        showToast("Tap Share → Add to Home Screen for full screen on iOS!");
+      }
+    } else {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) {
+        Promise.resolve(exit.call(document)).catch(() => {});
+      }
+    }
+  }
 
   // --- Audio & Speech Helpers ---
   let audioCtx = null;
@@ -515,6 +551,12 @@
   toggleCn.addEventListener("change", () => {
     document.body.classList.toggle("show-cn", toggleCn.checked);
   });
+
+  if (btnFullscreen) {
+    btnFullscreen.addEventListener("click", toggleFullscreen);
+    document.addEventListener("fullscreenchange", updateFullscreenButton);
+    document.addEventListener("webkitfullscreenchange", updateFullscreenButton);
+  }
 
   btnBackShelf.addEventListener("click", showBookshelf);
 

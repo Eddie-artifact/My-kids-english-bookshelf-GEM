@@ -72,6 +72,13 @@ body.show-cn span.cn-only {
   gap: 12px;
 }
 
+.top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
 .brand-title {
   display: flex;
   align-items: center;
@@ -103,6 +110,35 @@ body.show-cn span.cn-only {
 }
 .btn-back:active {
   transform: scale(0.96);
+}
+
+/* Fullscreen Button */
+.btn-fullscreen {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #F7F2EA;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, transform 0.12s;
+}
+.btn-fullscreen:hover {
+  background: #FFF0E0;
+  border-color: #FFD3B0;
+}
+.btn-fullscreen:active {
+  transform: scale(0.95);
+}
+.btn-fullscreen.active {
+  background: #FFF0E0;
+  border-color: var(--primary);
+  color: var(--primary-dark);
 }
 
 /* CN Toggle Switch */
@@ -769,9 +805,24 @@ body.show-cn span.cn-only {
   font-size: 1rem;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
   z-index: 400;
+  text-align: center;
+  max-width: 90vw;
 }
 
 @media (max-width: 600px) {
+  .top-bar {
+    padding: 10px 12px;
+  }
+  .brand-text {
+    font-size: 0.98rem;
+  }
+  .toggle-label {
+    font-size: 0.8rem;
+  }
+  .btn-fullscreen {
+    padding: 6px 10px;
+    font-size: 0.82rem;
+  }
   .story-words {
     font-size: 1.35rem;
   }
