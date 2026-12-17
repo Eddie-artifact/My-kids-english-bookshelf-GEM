@@ -1,0 +1,8 @@
+{
+  "name": "Kids English Bookshelf",
+  "short_name": "Kids Books",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FFF9F0",
+  "theme_color": "#FF8C42"
+}

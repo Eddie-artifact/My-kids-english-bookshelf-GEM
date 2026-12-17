@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Kids Books" />
+  <title>Kids English Bookshelf</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Top Navigation Header -->
+  <header class="top-bar">
+    <div class="top-left">
+      <button id="btn-back-shelf" class="btn-back hidden" aria-label="Back to Bookshelf">
+        ← Bookshelf
+      </button>
+      <div id="brand-title" class="brand-title">
+        <span class="brand-icon">📚</span>
+        <span class="brand-text">Kids English Bookshelf</span>
+        <span class="cn-inline cn-only">親子英文有聲書架</span>
+      </div>
+    </div>
+
+    <div class="top-right">
+      <label class="cn-toggle" title="Show Chinese hints">
+        <input type="checkbox" id="toggle-cn" />
+        <span class="toggle-slider"></span>
+        <span class="toggle-label">中文 / CN</span>
+      </label>
+    </div>
+  </header>
+
+  <!-- View 1: Bookshelf Home -->
+  <main id="view-bookshelf" class="container">
+    <section class="shelf-hero">
+      <h1>Choose a Story to Read!</h1>
+      <p class="cn-block cn-only">選一本故事書，開始今天的英文點讀冒險吧！</p>
+    </section>
+
+    <div id="bookshelf-grid" class="bookshelf-grid">
+      <!-- Populated dynamically by app.js -->
+    </div>
+  </main>
+
+  <!-- View 2: Interactive Book Reader -->
+  <main id="view-reader" class="container hidden">
+    <div class="book-banner">
+      <h1 id="reader-book-title"></h1>
+      <p id="reader-book-title-cn" class="cn-block cn-only"></p>
+    </div>
+
+    <!-- Main Tabs -->
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="story">📖 Read Story</button>
+      <button class="tab-btn" data-tab="phonics">🔤 Phonics Cards</button>
+      <button class="tab-btn" data-tab="quiz">🎮 Fun Quiz</button>
+    </nav>
+
+    <!-- Tab 1: Read Story -->
+    <section id="tab-story" class="tab-panel active">
+      <!-- Controls Bar -->
+      <div class="controls-bar">
+        <div class="control-group">
+          <button id="btn-lvl-beginner" class="pill-btn active">🌱 Beginner</button>
+          <button id="btn-lvl-advanced" class="pill-btn">🌳 Advanced</button>
+        </div>
+        <div class="control-group">
+          <button id="btn-spd-slow" class="pill-btn">🐢 Slow</button>
+          <button id="btn-spd-normal" class="pill-btn active">🐇 Normal</button>
+        </div>
+        <div class="control-group audio-actions">
+          <button id="btn-read-page" class="action-btn primary">🔊 Read Page</button>
+          <button id="btn-autoplay" class="action-btn accent">▶️ Auto-Play Book</button>
+        </div>
+      </div>
+
+      <!-- Story Card -->
+      <div class="story-card">
+        <div class="page-badge" id="page-indicator">Page 1 / 10</div>
+        <div class="illustration-box" id="story-illustration"></div>
+
+        <div class="story-text-area">
+          <p class="tap-hint">Tap any word to hear it! <span class="cn-only">（點擊任何單字可聽發音與意思）</span></p>
+          <div id="story-words" class="story-words"></div>
+          <p id="story-cn-text" class="story-cn cn-only"></p>
+        </div>
+
+        <div class="tip-box">
+          <span class="tip-icon">🎭</span>
+          <div>
+            <strong>Act It Out:</strong> <span id="story-tip-en"></span>
+            <div id="story-tip-cn" class="cn-only tip-cn"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Page Navigation -->
+      <div class="page-nav">
+        <button id="btn-prev-page" class="nav-btn">◀ Previous</button>
+        <div id="page-dots" class="page-dots"></div>
+        <button id="btn-next-page" class="nav-btn">Next ▶</button>
+      </div>
+    </section>
+
+    <!-- Tab 2: Phonics Cards -->
+    <section id="tab-phonics" class="tab-panel">
+      <div class="section-intro">
+        <h2>Tap the letters to sound out each word!</h2>
+        <p class="cn-block cn-only">點擊字母積木練習自然發音，再按 Blend &amp; Read 拼讀整字！</p>
+      </div>
+      <div id="phonics-grid" class="phonics-grid"></div>
+    </section>
+
+    <!-- Tab 3: Fun Quiz -->
+    <section id="tab-quiz" class="tab-panel">
+      <div class="quiz-mode-bar">
+        <button id="btn-quiz-listen" class="pill-btn active">🎧 Listen &amp; Find</button>
+        <button id="btn-quiz-story" class="pill-btn">🧠 Story Quiz</button>
+        <div class="star-counter">⭐ <span id="star-count">0</span></div>
+      </div>
+
+      <div id="quiz-container" class="quiz-card"></div>
+    </section>
+  </main>
+
+  <!-- Word Popup Modal -->
+  <div id="word-popup" class="word-popup hidden" role="dialog" aria-live="polite">
+    <div class="word-popup-content">
+      <button id="btn-close-popup" class="close-popup" aria-label="Close">✕</button>
+      <div class="popup-word-row">
+        <span id="popup-word" class="popup-word"></span>
+        <button id="btn-popup-speak" class="speak-mini-btn" aria-label="Speak word">🔊</button>
+      </div>
+      <div id="popup-phonetic" class="popup-phonetic"></div>
+      <div id="popup-en" class="popup-en"></div>
+      <div id="popup-cn" class="popup-cn cn-only"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Load Book Catalog & App Engine -->
+  <script src="books/catalog.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
