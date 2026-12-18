@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Kids Books" />
@@ -43,6 +43,12 @@
     <section class="shelf-hero">
       <h1>Choose a Story to Read!</h1>
       <p class="cn-block cn-only">選一本故事書，開始今天的英文點讀冒險吧！</p>
+      <div class="shelf-tools">
+        <button id="btn-open-wordbank" class="tool-pill-btn">
+          📊 Word Bank (<span id="shelf-unique-count">0</span>)
+          <span class="cn-only cn-inline-sm">單字庫統計</span>
+        </button>
+      </div>
     </section>
 
     <div id="bookshelf-grid" class="bookshelf-grid">
@@ -73,8 +79,8 @@
           <button id="btn-lvl-advanced" class="pill-btn">🌳 Advanced</button>
         </div>
         <div class="control-group">
-          <button id="btn-spd-slow" class="pill-btn">🐢 Slow</button>
-          <button id="btn-spd-normal" class="pill-btn active">🐇 Normal</button>
+          <button id="btn-spd-slow" class="pill-btn" title="0.55x speed">🐢 Slow</button>
+          <button id="btn-spd-normal" class="pill-btn active" title="0.95x speed">🐇 Normal</button>
         </div>
         <div class="control-group audio-actions">
           <button id="btn-read-page" class="action-btn primary">🔊 Read Page</button>
@@ -84,7 +90,7 @@
 
       <!-- Story Card -->
       <div class="story-card">
-        <div class="page-badge" id="page-indicator">Page 1 / 10</div>
+        <div class="page-badge" id="page-indicator">Page 1 / 1</div>
         <div class="illustration-box" id="story-illustration"></div>
 
         <div class="story-text-area">
@@ -131,10 +137,70 @@
     </section>
   </main>
 
+  <!-- View 3: Deduplicated Word Bank & Stats -->
+  <main id="view-wordbank" class="container hidden">
+    <section class="wb-hero">
+      <h1>📊 Word Bank</h1>
+      <p class="wb-sub">Unique words across all books (duplicates removed automatically!)</p>
+      <p class="cn-block cn-only">全書架單字統計表（跨書重複單字已自動去除，每個單字只出現一次）</p>
+    </section>
+
+    <div id="wb-stats-row" class="wb-stats-row"></div>
+
+    <div class="wb-breakdown-card">
+      <h2 class="wb-section-title">Per-Book Breakdown <span class="cn-only cn-inline-sm">各書單字與重複統計</span></h2>
+      <div class="wb-table-wrap">
+        <table class="wb-table">
+          <thead>
+            <tr>
+              <th>Book</th>
+              <th>Pages</th>
+              <th>Unique</th>
+              <th>New</th>
+              <th>Repeated</th>
+            </tr>
+          </thead>
+          <tbody id="wb-breakdown-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="wb-controls">
+      <div class="wb-filter-row">
+        <select id="wb-book-select" class="wb-select" aria-label="Filter by book">
+          <option value="all">All Books (Deduplicated)</option>
+        </select>
+        <select id="wb-sort-select" class="wb-select" aria-label="Sort words">
+          <option value="az">Sort: A → Z</option>
+          <option value="za">Sort: Z → A</option>
+          <option value="freq">Sort: Most Books</option>
+        </select>
+        <div class="wb-speed-inline">
+          <button id="wb-spd-slow" class="pill-btn" title="0.55x speed">🐢 Slow</button>
+          <button id="wb-spd-normal" class="pill-btn active" title="0.95x speed">🐇 Normal</button>
+        </div>
+      </div>
+
+      <div class="wb-filter-row">
+        <div class="wb-mode-pills">
+          <button class="pill-btn wb-mode-btn active" data-mode="all">All Unique</button>
+          <button class="pill-btn wb-mode-btn" data-mode="new" id="btn-wb-mode-new">New Only</button>
+          <button class="pill-btn wb-mode-btn" data-mode="shared">Shared (2+)</button>
+          <button class="pill-btn wb-mode-btn" data-mode="icons">With Icons</button>
+        </div>
+        <input id="wb-search" type="search" class="wb-search" placeholder="Search a word..." autocomplete="off" />
+      </div>
+      <div id="wb-result-count" class="wb-result-count"></div>
+    </div>
+
+    <div id="wb-grid" class="wb-grid"></div>
+  </main>
+
   <!-- Word Popup Modal -->
   <div id="word-popup" class="word-popup hidden" role="dialog" aria-live="polite">
     <div class="word-popup-content">
       <button id="btn-close-popup" class="close-popup" aria-label="Close">✕</button>
+      <div id="popup-icon" class="popup-icon hidden"></div>
       <div class="popup-word-row">
         <span id="popup-word" class="popup-word"></span>
         <button id="btn-popup-speak" class="speak-mini-btn" aria-label="Speak word">🔊</button>

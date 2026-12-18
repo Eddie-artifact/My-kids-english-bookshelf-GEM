@@ -1,9 +1,14 @@
 (function () {
+  // Constants
+  const RATE_SLOW = 0.55;
+  const RATE_NORMAL = 0.95;
+
   // State
   let currentBook = null;
   let currentPage = 0;
   let currentLevel = "beginner"; // "beginner" | "advanced"
-  let speechRate = 0.95; // 0.72 slow | 0.95 normal
+  let isSlowMode = false;
+  let speechRate = RATE_NORMAL;
   let isAutoPlaying = false;
   let autoPlayTimer = null;
 
@@ -12,14 +17,24 @@
   let stars = 0;
   let quizLocked = false;
 
+  // Word Bank State
+  let vocabCache = null; // { entries: [], perBook: [], totalUnique: 0, sharedCount: 0, iconMap: {} }
+  let wbBookFilter = "all";
+  let wbMode = "all"; // "all" | "new" | "shared" | "icons"
+  let wbSort = "az";
+  let wbQuery = "";
+
   // DOM Elements
   const viewBookshelf = document.getElementById("view-bookshelf");
   const viewReader = document.getElementById("view-reader");
+  const viewWordbank = document.getElementById("view-wordbank");
   const bookshelfGrid = document.getElementById("bookshelf-grid");
   const btnBackShelf = document.getElementById("btn-back-shelf");
   const brandTitle = document.getElementById("brand-title");
   const toggleCn = document.getElementById("toggle-cn");
   const btnFullscreen = document.getElementById("btn-fullscreen");
+  const btnOpenWordbank = document.getElementById("btn-open-wordbank");
+  const shelfUniqueCount = document.getElementById("shelf-unique-count");
 
   const readerBookTitle = document.getElementById("reader-book-title");
   const readerBookTitleCn = document.getElementById("reader-book-title-cn");
@@ -46,8 +61,22 @@
   const quizContainer = document.getElementById("quiz-container");
   const starCountEl = document.getElementById("star-count");
 
+  // Word Bank Elements
+  const wbStatsRow = document.getElementById("wb-stats-row");
+  const wbBreakdownBody = document.getElementById("wb-breakdown-body");
+  const wbBookSelect = document.getElementById("wb-book-select");
+  const wbSortSelect = document.getElementById("wb-sort-select");
+  const wbSpdSlow = document.getElementById("wb-spd-slow");
+  const wbSpdNormal = document.getElementById("wb-spd-normal");
+  const btnWbModeNew = document.getElementById("btn-wb-mode-new");
+  const wbSearch = document.getElementById("wb-search");
+  const wbResultCount = document.getElementById("wb-result-count");
+  const wbGrid = document.getElementById("wb-grid");
+
+  // Popup & Toast
   const wordPopup = document.getElementById("word-popup");
   const btnClosePopup = document.getElementById("btn-close-popup");
+  const popupIcon = document.getElementById("popup-icon");
   const popupWord = document.getElementById("popup-word");
   const btnPopupSpeak = document.getElementById("btn-popup-speak");
   const popupPhonetic = document.getElementById("popup-phonetic");
@@ -56,12 +85,23 @@
   const toastEl = document.getElementById("toast");
 
   // --- Fullscreen Helpers ---
+  function isStandaloneMode() {
+    return (
+      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+      window.navigator.standalone === true
+    );
+  }
+
   function isInFullscreen() {
     return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
   }
 
   function updateFullscreenButton() {
     if (!btnFullscreen) return;
+    if (isStandaloneMode()) {
+      btnFullscreen.classList.add("hidden");
+      return;
+    }
     if (isInFullscreen()) {
       btnFullscreen.textContent = "✕ Exit";
       btnFullscreen.classList.add("active");
@@ -88,6 +128,22 @@
         Promise.resolve(exit.call(document)).catch(() => {});
       }
     }
+  }
+
+  // --- Speed Sync Helper ---
+  function setSpeedMode(slow) {
+    isSlowMode = Boolean(slow);
+    speechRate = isSlowMode ? RATE_SLOW : RATE_NORMAL;
+    btnSpdSlow.classList.toggle("active", isSlowMode);
+    btnSpdNormal.classList.toggle("active", !isSlowMode);
+    if (wbSpdSlow && wbSpdNormal) {
+      wbSpdSlow.classList.toggle("active", isSlowMode);
+      wbSpdNormal.classList.toggle("active", !isSlowMode);
+    }
+  }
+
+  function getWordSpeakRate() {
+    return isSlowMode ? RATE_SLOW : 0.85;
   }
 
   // --- Audio & Speech Helpers ---
@@ -173,7 +229,7 @@
     showToast._t = setTimeout(() => toastEl.classList.add("hidden"), 3200);
   }
 
-  // --- Confetti ---
+  // --- Confetti (used strictly when Auto-Play finishes the whole book) ---
   function launchConfetti() {
     const canvas = document.getElementById("confetti-canvas");
     const ctx = canvas.getContext("2d");
@@ -210,6 +266,92 @@
     requestAnimationFrame(tick);
   }
 
+  // --- Vocabulary & Verified Icon Indexer ---
+  function getLowerDict(book) {
+    const out = {};
+    Object.entries((book && book.dictionary) || {}).forEach(([k, v]) => {
+      out[k.toLowerCase()] = v;
+    });
+    return out;
+  }
+
+  function buildVocabIndex() {
+    const books = window.BOOKSHELF_BOOKS || [];
+    const wordMap = new Map();
+    const iconMap = {};
+    const perBook = [];
+
+    books.forEach((book) => {
+      (book.phonics || []).forEach((ph) => {
+        const k = (ph.word || "").toLowerCase();
+        if (k && ph.emoji && !iconMap[k]) {
+          iconMap[k] = ph.emoji;
+        }
+      });
+      const dictLower = getLowerDict(book);
+      Object.entries(dictLower).forEach(([key, val]) => {
+        if (val && val.emoji && !iconMap[key]) {
+          iconMap[key] = val.emoji;
+        }
+      });
+    });
+
+    books.forEach((book) => {
+      const dictLower = getLowerDict(book);
+      const uniqueBookKeys = Object.keys(dictLower);
+      let newCount = 0;
+      let repeatCount = 0;
+
+      uniqueBookKeys.forEach((key) => {
+        const info = dictLower[key] || {};
+        if (!wordMap.has(key)) {
+          wordMap.set(key, {
+            word: key,
+            ipa: info.ipa || "",
+            en: info.en || "",
+            cn: info.cn || "",
+            icon: iconMap[key] || "",
+            books: [{ id: book.id, title: book.title }],
+            firstBookId: book.id
+          });
+          newCount++;
+        } else {
+          const existing = wordMap.get(key);
+          if (!existing.books.some((b) => b.id === book.id)) {
+            existing.books.push({ id: book.id, title: book.title });
+          }
+          if (!existing.ipa && info.ipa) existing.ipa = info.ipa;
+          if (!existing.en && info.en) existing.en = info.en;
+          if (!existing.cn && info.cn) existing.cn = info.cn;
+          if (!existing.icon && iconMap[key]) existing.icon = iconMap[key];
+          repeatCount++;
+        }
+      });
+
+      perBook.push({
+        id: book.id,
+        title: book.title,
+        titleCn: book.titleCn || "",
+        pagesCount: (book.pages || []).length,
+        uniqueCount: uniqueBookKeys.length,
+        newCount,
+        repeatCount
+      });
+    });
+
+    const entries = Array.from(wordMap.values());
+    const sharedCount = entries.filter((e) => e.books.length >= 2).length;
+    vocabCache = {
+      entries,
+      perBook,
+      totalUnique: entries.length,
+      sharedCount,
+      totalBooks: books.length,
+      iconMap
+    };
+    return vocabCache;
+  }
+
   // --- Load Books Dynamically ---
   function loadBookScripts(files, done) {
     if (!files || !files.length) return done();
@@ -225,11 +367,41 @@
     next();
   }
 
+  // --- Navigation Between Views ---
+  function showBookshelf() {
+    stopAutoPlay();
+    wordPopup.classList.add("hidden");
+    currentBook = null;
+    viewReader.classList.add("hidden");
+    viewWordbank.classList.add("hidden");
+    viewBookshelf.classList.remove("hidden");
+    btnBackShelf.classList.add("hidden");
+    brandTitle.classList.remove("hidden");
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  function showWordBank() {
+    stopAutoPlay();
+    wordPopup.classList.add("hidden");
+    currentBook = null;
+    viewBookshelf.classList.add("hidden");
+    viewReader.classList.add("hidden");
+    viewWordbank.classList.remove("hidden");
+    btnBackShelf.classList.remove("hidden");
+    brandTitle.classList.add("hidden");
+    renderWordBank();
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
   // --- Bookshelf View ---
   function renderBookshelf() {
     const books = window.BOOKSHELF_BOOKS || [];
+    const idx = buildVocabIndex();
+    if (shelfUniqueCount) shelfUniqueCount.textContent = String(idx.totalUnique);
+
     bookshelfGrid.innerHTML = "";
     books.forEach((book) => {
+      const stats = idx.perBook.find((p) => p.id === book.id);
       const card = document.createElement("article");
       card.className = "book-card";
       card.innerHTML = `
@@ -239,7 +411,7 @@
           <p class="book-card-cn cn-only">${book.titleCn || ""}</p>
           <div class="book-meta">
             <span class="meta-tag">📖 ${book.pages.length} Pages</span>
-            <span class="meta-tag">🌱 ${book.levelTag || "Dual Level"}</span>
+            <span class="meta-tag">🔤 ${stats ? stats.uniqueCount : 0} Words</span>
           </div>
           <button class="btn-open-book">Read Book ▶</button>
         </div>
@@ -247,15 +419,6 @@
       card.addEventListener("click", () => openBook(book));
       bookshelfGrid.appendChild(card);
     });
-  }
-
-  function showBookshelf() {
-    stopAutoPlay();
-    currentBook = null;
-    viewReader.classList.add("hidden");
-    viewBookshelf.classList.remove("hidden");
-    btnBackShelf.classList.add("hidden");
-    brandTitle.classList.remove("hidden");
   }
 
   function openBook(book) {
@@ -271,6 +434,7 @@
     readerBookTitleCn.textContent = book.titleCn || "";
 
     viewBookshelf.classList.add("hidden");
+    viewWordbank.classList.add("hidden");
     viewReader.classList.remove("hidden");
     btnBackShelf.classList.remove("hidden");
     brandTitle.classList.add("hidden");
@@ -280,6 +444,7 @@
     renderStoryPage();
     renderPhonics();
     renderQuiz();
+    window.scrollTo({ top: 0, behavior: "instant" });
   }
 
   // --- Tabs ---
@@ -299,6 +464,43 @@
     btnLvlAdvanced.classList.toggle("active", currentLevel === "advanced");
   }
 
+  function renderPagination(total) {
+    pageDots.innerHTML = "";
+    if (total <= 12) {
+      for (let i = 0; i < total; i++) {
+        const dot = document.createElement("button");
+        dot.className = "page-dot" + (i === currentPage ? " active" : "");
+        dot.setAttribute("aria-label", `Go to page ${i + 1}`);
+        dot.addEventListener("click", () => {
+          stopAutoPlay();
+          currentPage = i;
+          renderStoryPage();
+        });
+        pageDots.appendChild(dot);
+      }
+    } else {
+      const pct = total > 1 ? ((currentPage + 1) / total) * 100 : 100;
+      const wrap = document.createElement("div");
+      wrap.className = "page-progress-wrap";
+      wrap.innerHTML = `
+        <div class="page-progress-track" title="Tap to jump to a page">
+          <div class="page-progress-fill" style="width:${pct}%"></div>
+        </div>
+        <span class="page-progress-label">${currentPage + 1} / ${total}</span>
+      `;
+      const track = wrap.querySelector(".page-progress-track");
+      track.addEventListener("click", (e) => {
+        const rect = track.getBoundingClientRect();
+        const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+        const target = Math.min(total - 1, Math.floor(ratio * total));
+        stopAutoPlay();
+        currentPage = target;
+        renderStoryPage();
+      });
+      pageDots.appendChild(wrap);
+    }
+  }
+
   function renderStoryPage() {
     if (!currentBook) return;
     const page = currentBook.pages[currentPage];
@@ -310,7 +512,6 @@
     storyTipEn.textContent = page.tipEn || "";
     storyTipCn.textContent = page.tipCn || "";
 
-    // Interactive words
     const rawText = page[currentLevel] || page.beginner;
     storyWords.innerHTML = "";
     rawText.split(/\s+/).forEach((token) => {
@@ -322,21 +523,33 @@
     });
 
     btnPrevPage.disabled = currentPage === 0;
-    btnNextPage.disabled = currentPage === total - 1;
-
-    // Dots
-    pageDots.innerHTML = "";
-    for (let i = 0; i < total; i++) {
-      const dot = document.createElement("button");
-      dot.className = "page-dot" + (i === currentPage ? " active" : "");
-      dot.setAttribute("aria-label", `Go to page ${i + 1}`);
-      dot.addEventListener("click", () => {
-        stopAutoPlay();
-        currentPage = i;
-        renderStoryPage();
-      });
-      pageDots.appendChild(dot);
+    btnNextPage.disabled = false;
+    if (currentPage === total - 1) {
+      btnNextPage.textContent = "🏠 Home";
+      btnNextPage.classList.add("home-btn");
+      btnNextPage.setAttribute("aria-label", "Back to Home");
+    } else {
+      btnNextPage.textContent = "Next ▶";
+      btnNextPage.classList.remove("home-btn");
+      btnNextPage.setAttribute("aria-label", "Next page");
     }
+
+    renderPagination(total);
+  }
+
+  function showWordPopupModal(word, entry, iconStr) {
+    if (iconStr) {
+      popupIcon.innerHTML = iconStr;
+      popupIcon.classList.remove("hidden");
+    } else {
+      popupIcon.innerHTML = "";
+      popupIcon.classList.add("hidden");
+    }
+    popupWord.textContent = word;
+    popupPhonetic.textContent = entry.ipa || "";
+    popupEn.textContent = entry.en || "";
+    popupCn.textContent = entry.cn || "";
+    wordPopup.classList.remove("hidden");
   }
 
   function handleWordTap(rawToken, el) {
@@ -344,22 +557,19 @@
     const cleaned = rawToken.replace(/^[^A-Za-z']+|[^A-Za-z']+$/g, "");
     if (!cleaned) return;
     const key = cleaned.toLowerCase();
-    const entry = (currentBook.dictionary && currentBook.dictionary[key]) || {
+    const dictLower = getLowerDict(currentBook);
+    const entry = dictLower[key] || {
       ipa: "",
       en: "Tap the speaker to hear this word.",
       cn: cleaned
     };
+    const iconStr = (vocabCache && vocabCache.iconMap && vocabCache.iconMap[key]) || "";
 
     document.querySelectorAll(".word-token.active-word").forEach((n) => n.classList.remove("active-word"));
     el.classList.add("active-word");
 
-    popupWord.textContent = cleaned;
-    popupPhonetic.textContent = entry.ipa || "";
-    popupEn.textContent = entry.en || "";
-    popupCn.textContent = entry.cn || "";
-    wordPopup.classList.remove("hidden");
-
-    speakText(cleaned, Math.min(speechRate, 0.88));
+    showWordPopupModal(cleaned, entry, iconStr);
+    speakText(cleaned, getWordSpeakRate());
   }
 
   function readCurrentPage(onDone = null) {
@@ -415,14 +625,14 @@
         <button class="btn-blend">🔊 Blend &amp; Read</button>
       `;
       card.querySelectorAll(".letter-tile").forEach((btn) => {
-        btn.addEventListener("click", () => speakText(btn.dataset.sound, 0.72));
+        btn.addEventListener("click", () => speakText(btn.dataset.sound, isSlowMode ? RATE_SLOW : 0.72));
       });
-      card.querySelector(".btn-blend").addEventListener("click", () => speakText(item.word, 0.8));
+      card.querySelector(".btn-blend").addEventListener("click", () => speakText(item.word, isSlowMode ? RATE_SLOW : 0.82));
       phonicsGrid.appendChild(card);
     });
   }
 
-  // --- Fun Quiz ---
+  // --- Fun Quiz (NO confetti here; confetti is strictly for Auto-Play completion) ---
   function renderQuiz() {
     if (!currentBook) return;
     quizLocked = false;
@@ -437,7 +647,6 @@
 
     if (quizIndex >= list.length) {
       playSuccessChime();
-      launchConfetti();
       quizContainer.innerHTML = `
         <h2 class="quiz-question">🎉 Awesome Job!</h2>
         <p class="quiz-question-cn cn-only">太棒了！你完成了全部測驗！</p>
@@ -453,6 +662,7 @@
 
     if (quizMode === "listen") {
       const q = list[quizIndex];
+      const dictLower = getLowerDict(currentBook);
       quizContainer.innerHTML = `
         <div class="quiz-progress">Question ${quizIndex + 1} / ${list.length}</div>
         <h2 class="quiz-question">Listen and tap the right word!</h2>
@@ -461,7 +671,7 @@
         <div class="quiz-options">
           ${q.options
             .map((opt) => {
-              const cn = (currentBook.dictionary[opt] && currentBook.dictionary[opt].cn) || "";
+              const cn = (dictLower[opt.toLowerCase()] && dictLower[opt.toLowerCase()].cn) || "";
               return `<button class="quiz-opt-btn" data-val="${opt}">${opt}<span class="quiz-opt-cn cn-only">${cn}</span></button>`;
             })
             .join("")}
@@ -471,7 +681,7 @@
       `;
 
       const playBtn = document.getElementById("btn-play-quiz-word");
-      playBtn.addEventListener("click", () => speakText(q.target, 0.8));
+      playBtn.addEventListener("click", () => speakText(q.target, isSlowMode ? RATE_SLOW : 0.8));
 
       quizContainer.querySelectorAll(".quiz-opt-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -517,7 +727,7 @@
         <button id="btn-quiz-next" class="quiz-next-btn hidden">Next Question ▶</button>
       `;
 
-      document.getElementById("btn-play-quiz-q").addEventListener("click", () => speakText(q.q, 0.88));
+      document.getElementById("btn-play-quiz-q").addEventListener("click", () => speakText(q.q, isSlowMode ? RATE_SLOW : 0.88));
 
       quizContainer.querySelectorAll(".quiz-opt-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -547,15 +757,124 @@
     }
   }
 
+  // --- Word Bank Renderer ---
+  function renderWordBank() {
+    const idx = vocabCache || buildVocabIndex();
+
+    wbStatsRow.innerHTML = `
+      <div class="wb-stat-card">
+        <div class="wb-stat-num">${idx.totalUnique}</div>
+        <div class="wb-stat-label">Unique Words <span class="cn-only">不重複總字數</span></div>
+      </div>
+      <div class="wb-stat-card">
+        <div class="wb-stat-num">${idx.totalBooks}</div>
+        <div class="wb-stat-label">Books <span class="cn-only">書本數</span></div>
+      </div>
+      <div class="wb-stat-card">
+        <div class="wb-stat-num">${idx.sharedCount}</div>
+        <div class="wb-stat-label">Shared (2+) <span class="cn-only">跨書重複字</span></div>
+      </div>
+    `;
+
+    wbBreakdownBody.innerHTML = idx.perBook
+      .map(
+        (b) => `
+          <tr>
+            <td><strong>${b.title}</strong><div class="cn-only" style="font-size:0.82rem;color:#6C757D;">${b.titleCn}</div></td>
+            <td>${b.pagesCount}</td>
+            <td>${b.uniqueCount}</td>
+            <td style="color:#1F9E92;font-weight:800;">+${b.newCount}</td>
+            <td style="color:#6C757D;">${b.repeatCount}</td>
+          </tr>
+        `
+      )
+      .join("");
+
+    const prevVal = wbBookSelect.value || "all";
+    wbBookSelect.innerHTML =
+      `<option value="all">All Books (Deduplicated)</option>` +
+      idx.perBook.map((b) => `<option value="${b.id}">${b.title}</option>`).join("");
+    wbBookSelect.value = idx.perBook.some((b) => b.id === prevVal) ? prevVal : "all";
+    wbBookFilter = wbBookSelect.value;
+
+    btnWbModeNew.disabled = wbBookFilter === "all";
+    if (wbBookFilter === "all" && wbMode === "new") {
+      wbMode = "all";
+    }
+    document.querySelectorAll(".wb-mode-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.mode === wbMode);
+    });
+
+    let list = idx.entries.slice();
+    if (wbBookFilter !== "all") {
+      list = list.filter((e) => e.books.some((b) => b.id === wbBookFilter));
+      if (wbMode === "new") {
+        list = list.filter((e) => e.firstBookId === wbBookFilter);
+      }
+    }
+    if (wbMode === "shared") {
+      list = list.filter((e) => e.books.length >= 2);
+    } else if (wbMode === "icons") {
+      list = list.filter((e) => Boolean(e.icon));
+    }
+
+    const q = wbQuery.trim().toLowerCase();
+    if (q) {
+      list = list.filter(
+        (e) =>
+          e.word.includes(q) ||
+          (e.en && e.en.toLowerCase().includes(q)) ||
+          (e.cn && e.cn.includes(q))
+      );
+    }
+
+    if (wbSort === "az") {
+      list.sort((a, b) => a.word.localeCompare(b.word));
+    } else if (wbSort === "za") {
+      list.sort((a, b) => b.word.localeCompare(a.word));
+    } else if (wbSort === "freq") {
+      list.sort((a, b) => b.books.length - a.books.length || a.word.localeCompare(b.word));
+    }
+
+    wbResultCount.textContent = `Showing ${list.length} unique word${list.length === 1 ? "" : "s"}`;
+
+    wbGrid.innerHTML = "";
+    list.forEach((entry) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "wb-word-card";
+      const iconHtml = entry.icon ? `<div class="wb-icon">${entry.icon}</div>` : "";
+      const bookLabel =
+        entry.books.length > 1 ? `${entry.books.length} books` : "1 book";
+      card.innerHTML = `
+        ${iconHtml}
+        <div class="wb-word">${entry.word}</div>
+        <div class="wb-ipa">${entry.ipa || ""}</div>
+        <div class="wb-en">${entry.en || ""}</div>
+        <div class="wb-cn cn-only">${entry.cn || ""}</div>
+        <span class="wb-badge">${bookLabel}</span>
+      `;
+      card.addEventListener("click", () => {
+        speakText(entry.word, getWordSpeakRate());
+      });
+      wbGrid.appendChild(card);
+    });
+  }
+
   // --- Event Listeners ---
   toggleCn.addEventListener("change", () => {
     document.body.classList.toggle("show-cn", toggleCn.checked);
   });
 
   if (btnFullscreen) {
+    updateFullscreenButton();
     btnFullscreen.addEventListener("click", toggleFullscreen);
     document.addEventListener("fullscreenchange", updateFullscreenButton);
     document.addEventListener("webkitfullscreenchange", updateFullscreenButton);
+  }
+
+  if (btnOpenWordbank) {
+    btnOpenWordbank.addEventListener("click", showWordBank);
   }
 
   btnBackShelf.addEventListener("click", showBookshelf);
@@ -578,17 +897,10 @@
     renderStoryPage();
   });
 
-  btnSpdSlow.addEventListener("click", () => {
-    speechRate = 0.72;
-    btnSpdSlow.classList.add("active");
-    btnSpdNormal.classList.remove("active");
-  });
-
-  btnSpdNormal.addEventListener("click", () => {
-    speechRate = 0.95;
-    btnSpdNormal.classList.add("active");
-    btnSpdSlow.classList.remove("active");
-  });
+  btnSpdSlow.addEventListener("click", () => setSpeedMode(true));
+  btnSpdNormal.addEventListener("click", () => setSpeedMode(false));
+  if (wbSpdSlow) wbSpdSlow.addEventListener("click", () => setSpeedMode(true));
+  if (wbSpdNormal) wbSpdNormal.addEventListener("click", () => setSpeedMode(false));
 
   btnReadPage.addEventListener("click", () => {
     stopAutoPlay();
@@ -609,10 +921,13 @@
   });
 
   btnNextPage.addEventListener("click", () => {
-    if (currentBook && currentPage < currentBook.pages.length - 1) {
+    if (!currentBook) return;
+    if (currentPage < currentBook.pages.length - 1) {
       stopAutoPlay();
       currentPage++;
       renderStoryPage();
+    } else {
+      showBookshelf();
     }
   });
 
@@ -628,12 +943,32 @@
     renderQuiz();
   });
 
+  wbBookSelect.addEventListener("change", () => {
+    wbBookFilter = wbBookSelect.value;
+    renderWordBank();
+  });
+  wbSortSelect.addEventListener("change", () => {
+    wbSort = wbSortSelect.value;
+    renderWordBank();
+  });
+  wbSearch.addEventListener("input", () => {
+    wbQuery = wbSearch.value;
+    renderWordBank();
+  });
+  document.querySelectorAll(".wb-mode-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (btn.disabled) return;
+      wbMode = btn.dataset.mode;
+      renderWordBank();
+    });
+  });
+
   btnClosePopup.addEventListener("click", () => wordPopup.classList.add("hidden"));
   wordPopup.addEventListener("click", (e) => {
     if (e.target === wordPopup) wordPopup.classList.add("hidden");
   });
   btnPopupSpeak.addEventListener("click", () => {
-    if (popupWord.textContent) speakText(popupWord.textContent, 0.82);
+    if (popupWord.textContent) speakText(popupWord.textContent, getWordSpeakRate());
   });
 
   if ("speechSynthesis" in window) {
