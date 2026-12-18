@@ -1,4 +1,4 @@
-// Book Data: The Farmer and the Hare (100% Copyright-Free Original Retelling)
+// Book Data: The Farmer and the Hare (100% Copyright-Free Original Retelling - Audited Icons)
 window.BOOKSHELF_BOOKS = window.BOOKSHELF_BOOKS || [];
 window.BOOKSHELF_BOOKS.push({
   "id": "farmer-and-hare",
@@ -1331,7 +1331,7 @@ window.BOOKSHELF_BOOKS.push({
         "t"
       ],
       "ipa": "/h-ɑː-t/",
-      "emoji": "☀️",
+      "emoji": "🔥",
       "cn": "熱的"
     },
     {
@@ -1374,7 +1374,7 @@ window.BOOKSHELF_BOOKS.push({
         "m"
       ],
       "ipa": "/f-ɑːr-m/",
-      "emoji": "🚜",
+      "emoji": "<svg viewBox=\"0 0 64 64\" width=\"48\" height=\"48\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"64\" height=\"64\" rx=\"12\" fill=\"#CFEFFC\"/><circle cx=\"51\" cy=\"14\" r=\"7\" fill=\"#FFD166\"/><path d=\"M0,44 Q32,36 64,44 L64,64 L0,64 Z\" fill=\"#52B788\"/><rect x=\"14\" y=\"28\" width=\"32\" height=\"22\" rx=\"2\" fill=\"#C84B31\" stroke=\"#7A2514\" stroke-width=\"2\"/><polygon points=\"10,30 30,14 50,30\" fill=\"#7A2514\"/><rect x=\"24\" y=\"36\" width=\"12\" height=\"14\" fill=\"#6F4518\"/><path d=\"M24,36 L36,50 M36,36 L24,50\" stroke=\"#FFFDF7\" stroke-width=\"1.5\"/><rect x=\"46\" y=\"20\" width=\"9\" height=\"30\" rx=\"3\" fill=\"#B07D62\" stroke=\"#582F0E\" stroke-width=\"1.8\"/><path d=\"M46,20 Q50.5,12 55,20 Z\" fill=\"#ADB5BD\" stroke=\"#495057\" stroke-width=\"1.5\"/><path d=\"M4,56 L60,56\" stroke=\"#8D5524\" stroke-width=\"2.5\"/></svg>",
       "cn": "農場"
     },
     {

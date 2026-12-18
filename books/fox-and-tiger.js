@@ -1,4 +1,4 @@
-// Book Data: The Smart Fox & The Tiger (100% Copyright-Free Original Retelling - Complete Illustrations)
+// Book Data: The Smart Fox & The Tiger (100% Copyright-Free Original Retelling - Audited Icons)
 window.BOOKSHELF_BOOKS = window.BOOKSHELF_BOOKS || [];
 window.BOOKSHELF_BOOKS.push({
   "id": "fox-and-tiger",
@@ -948,7 +948,7 @@ window.BOOKSHELF_BOOKS.push({
         "g"
       ],
       "ipa": "/b-ɪ-ɡ/",
-      "emoji": "🐯",
+      "emoji": "<svg viewBox=\"0 0 64 64\" width=\"48\" height=\"48\" xmlns=\"http://www.w3.org/2000/svg\"><circle cx=\"24\" cy=\"34\" r=\"20\" fill=\"#FF8C42\" stroke=\"#E06D22\" stroke-width=\"2.5\"/><circle cx=\"18\" cy=\"27\" r=\"5\" fill=\"#FFFFFF\" opacity=\"0.45\"/><circle cx=\"53\" cy=\"48\" r=\"6\" fill=\"#ADB5BD\" stroke=\"#6C757D\" stroke-width=\"1.5\"/><path d=\"M24,10 L19,16 M24,10 L29,16 M24,10 L24,20\" stroke=\"#2B2D42\" stroke-width=\"2.5\" stroke-linecap=\"round\"/></svg>",
       "cn": "大的"
     },
     {
@@ -991,7 +991,7 @@ window.BOOKSHELF_BOOKS.push({
         "st"
       ],
       "ipa": "/f-æ-st/",
-      "emoji": "💨",
+      "emoji": "🏃💨",
       "cn": "快的"
     },
     {
